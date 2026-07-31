@@ -1,159 +1,159 @@
-# Inflation ETL Pipeline — Central Bank of Chile
+# Pipeline ETL de Inflación — Banco Central de Chile
 
-An **end-to-end automated data pipeline** that extracts the UF and CPI series from the Central Bank of Chile (BCCh) API, processes them, stores them in a database, and visualizes them in an interactive Power BI dashboard. The complete flow runs once a month on BCCh data update days.
+Pipeline de datos **automatizado de extremo a extremo** que extrae las series UF e IPC desde la API del Banco Central de Chile, luego, las procesa, las almacena en una base de datos, y por último se visualizan en un dashboard interactivo de Power BI. Todo el flujo corre 1 vez al mes los días de actualización de datos del BCCh.
 
 ---
 
-## The Problem
+## El problema
 
-When money loses value over time, how much of its value actually evaporates? And is there any point in protecting oneself?
+Cuando el dinero pierde valor a lo largo del tiempo, ¿Cuánto de su valor se evapora realmente? ¿Y sirve de algo protegerse?
 
-This project answers using real data from the BCCh.
+Este proyecto responde con datos reales del BCCh.
 
-**How much value did the currency lose from 2015 to 2025, and how much would have been maintained had it been in UF format?**
+**¿Cuánto valor perdió la moneda desde el 2015 hasta el 2025, y cuánto se hubiera mantenido de haber estado en formato UF?**
 
-The UF (Unidad de Fomento) is a Chilean unit of account that is adjusted daily following the rate of inflation. This instrument is used to agree on repeated long-term transactions (such as mortgages, leases, and contracts).
+La UF (Unidad de fomento) es una unidad de cuenta Chilena que se reajusta día a día siguiendo el ritmo de la inflación. Este instrumento, se utiliza para pactar transacciones reiteradas de largo plazo. (Tales como hipotecas, arriendos y contratos.)
 
 ---
 
 ## Dashboard
 
-![Inflation Dashboard](assets/dashboard_demo_bcch_pipeline.gif)
+![Dashboard de inflación](assets/dashboard_demo_bcch_pipeline.gif)
 
-The peso lost nearly **38% of its purchasing power** in 11 years, while a peso saved in UF kept it almost intact. Inflation reached a peak of **14% annually in 2022**.
-
----
-
-## Architecture (ETL)
-
-The pipeline follows a classic ETL pattern (Extract → Transform → Load), orchestrated by a central script and scheduled to run automatically.
-
-```
-BCCh API  ──►  extract.py  ──►  transform.py  ──►  load.py  ──►  PostgreSQL  ──►  Power BI
- (REST)        (requests)       (pandas)       (SQLAlchemy)   (local base)    (dashboard)
-                    │                │              │
-                    └────────────────┴── main.py ───┘
-                       (orchestrates, with logging and retries)
-                                    │
-                         Windows Task Scheduler
-                           (monthly execution)
-```
-
-- **Extract** — requests the CPI and UF series from the Central Bank REST API and returns them as DataFrames.
-- **Transform** — aligns both series to monthly frequency, calculates the base 100 index and the year-over-year variation of inflation.
-- **Load** — loads the data into PostgreSQL with idempotent writing (running the pipeline twice does not duplicate data).
-- **main.py** — orchestrates the three stages, with event logging and retries on network failure.
-- **Task Scheduler** — triggers the pipeline once a month, without intervention.
+El peso perdió cerca del **38% de su poder de compra** en 11 años, mientras que un peso guardado en UF lo conservó casi intacto. La inflación tocó un peak de **14% anual en 2022**.
 
 ---
 
-## 🛠️ Architecture Specifications
+## Arquitectura (ETL)
 
-| Component | Technical Selection | Technical Justification |
+El pipeline sigue un patrón ETL clásico (Extract → Transform → Load), orquestado por un script central y programado para ejecutarse automáticamente.
+
+```
+API BCCh  ──►  extract.py  ──►  transform.py  ──►  load.py  ──►  PostgreSQL  ──►  Power BI
+(REST)         (requests)      (pandas)          (SQLAlchemy)    (base local)     (dashboard)
+                    │                │                 │
+                    └────────────────┴─── main.py ─────┘
+                         (orquesta, con logging y reintentos)
+                                     │
+                          Windows Task Scheduler
+                            (ejecución mensual)
+```
+
+- **Extract** — pide las series IPC y UF a la API REST del Banco Central y las devuelve como DataFrames.
+- **Transform** — alinea las dos series a frecuencia mensual, calcula el índice base 100 y la variación interanual de la inflación.
+- **Load** — carga los datos a PostgreSQL con escritura idempotente (correr el pipeline dos veces no duplica datos).
+- **main.py** — orquesta las tres etapas, con registro de eventos (logging) y reintentos ante fallos de red.
+- **Task Scheduler** — dispara el pipeline una vez al mes, sin intervención.
+
+---
+
+## 🛠️ Especificaciones de la Arquitectura
+
+| Componente | Selección Técnica | Justificación Técnica |
 | :--- | :--- | :--- |
-| **Source** | Central Bank of Chile REST API | Pure `requests` instead of wrapper for full response control. |
-| **Orchestration** | Centralized Python (`main.py`) | Native log handling and retry policy (3 attempts, 5s backoff). |
-| **Scheduling** | Windows Task Scheduler | Unattended trigger once a month on official publication dates. |
-| **Transformation** | `pandas` | Temporal alignment (daily resample to monthly) and vectorized variation calculation. |
-| **Persistence** | PostgreSQL + `SQLAlchemy` | Idempotent operation via `INSERT ... ON CONFLICT DO UPDATE`. |
-| **Consumption Layer** | Power BI | Visualization of accumulated inflation and UF protection index. |
+| **Fuente** | API REST Banco Central de Chile | `requests` puro en lugar de wrapper para control total de respuestas[cite: 1]. |
+| **Orquestación** | Python Centralizado (`main.py`) | Manejo de logs nativo y política de reintentos (3 intentos, backoff 5s). |
+| **Programación** | Windows Task Scheduler | Disparo sin intervención 1 vez al mes en fechas de publicación oficial[cite: 1]. |
+| **Transformación** | `pandas` | Alineación temporal (resample diario a mensual) y cálculo vectorizado de variaciones. |
+| **Persistencia** | PostgreSQL + `SQLAlchemy` | Operación idempotente mediante `INSERT ... ON CONFLICT DO UPDATE`. |
+| **Capa de Consumo** | Power BI | Visualización de inflación acumulada e índice de protección UF[cite: 1]. |
 
 ---
 
-## Design Decisions
+## Decisiones de diseño
 
-This section documents the reason behind the most relevant technical choices.
+Este apartado documenta la razón detrás de las elecciones técnicas más relevantes.
 
-**Monthly frequency, not daily.** CPI and UF are updated once a month. Therefore, it is useless to program the pipeline to run daily as this will not update new results. It would also make unnecessary API calls.
+**Frecuencia mensual, no diaria.** El IPC y la UF se actualizan una vez al mes. Por ende, es inútil programar el pipeline para correr a diario dado que esto no actualizará nuevos resultados. Tambien este ocuparia llamadas a la API innecesarias.
 
-**Idempotent loading (upsert).** The load uses "INSERT ... ON CONFLICT DO UPDATE" on a primary key per month. If the pipeline runs twice, for whatever reason, it will not duplicate rows, only update existing ones. This guarantees quality for an unsupervised process.
+**Carga idempotente (upsert).** La carga usa "INSERT ... ON CONFLICT DO UPDATE" sobre una primary key por mes. Si el pipeline se ejecuta 2 veces, sea cual sea el motivo, no duplicará filas, solo actualizará las existentes. Esto garantiza calidad para un proceso sin supervisión.
 
-**"requests" without a library.** Despite the existence of an official library covering the BCCh API (which even returns full ready DataFrames), we chose to build extraction with "requests" to favor control over error handling in a way that improves code readability and simplicity.
+**"requests" sin librería** A pesar de existir una librería oficial que contempla la API del BCCh (la cual incluso devuelve DataFrames completos listos), se optó por construir la extracción con "requests" dado que así favorecemos el control sobre el manejo de errores de manera que mejoramos la legibilidad y la simplicidad del código.
 
-**Paths anchored to script location.** File paths are auto-calculated absolutely from the script itself ('pathlib'), not from the execution directory. This makes the pipeline robust so it runs identically whether executed by a human, a terminal, or Windows Task Scheduler.
+**Rutas ancladas a la ubicación del script.** Las rutas de archivos se autocalculan de forma absoluta desde el mismo script ('pathlib'), no desde el directorio de ejecución. Lo cual hace que el pipeline sea robusto y corra igual sea ejecutado por un humano o por una terminal o incluso, el Task Scheduler de Windows.
 
-**Layered error handling.** The extraction function contextualizes errors (which series failed and why), and the orchestrator decides the retry policy. Each layer provides information only it knows, without invading responsibilities of another.
-
----
-
-## Findings
-
-- Between January 2015 and December 2025, CPI rose from 100 to **~160**: That is, the cost of living grew ~60%, and the peso lost nearly **38% of its purchasing power**.
-- The UF index reached **~162** in the same period — basically identical to the CPI.
-- That closeness empirically confirms that **UF shields value against inflation**: their curves overlap for 11 full years, just as its design promises.
-- Annual inflation reached a peak of **~14% in 2022**, reflecting the post-pandemic inflationary episode, well above the Central Bank's 3% target.
+**Manejo de errores por capas.** La función de extracción contextualiza los errores (qué serie falló y el motivo), y el orquestador decide la política de reintentos. Cada capa aporta información que solo ella conoce, no invaden responsabilidades de otra.
 
 ---
 
-## How to run it
+## Hallazgos
 
-**Requirements:** Python 3, PostgreSQL, and a free account at the [BCCh Statistical Database](https://si3.bcentral.cl/estadisticas/Principal1/Web_Services/index.htm).
+- Entre enero 2015 y diciembre 2025, el IPC subió de 100 a **~160**: Es decir, el costo de vida creció ~60%, y el peso perdió cerca del **38% de su poder de compra**.
+- El índice de la UF llegó a **~162** en el mismo período — básicamente idéntico al IPC.
+- Esa cercanía confirma empíricamente que **la UF blinda el valor frente a la inflación**: sus curvas se solapan durante 11 años completos, tal como su diseño lo promete.
+- La inflación anual tocó un peak de **~14% en 2022**, reflejando el episodio inflacionario post-pandemia, muy por encima de la meta del 3% del Banco Central.
 
-1. Clone the repository and install dependencies:
+---
+
+## Cómo ejecutarlo
+
+**Requisitos:** Python 3, PostgreSQL, y una cuenta gratuita en la [Base de Datos Estadísticos del BCCh](https://si3.bcentral.cl/estadisticas/Principal1/Web_Services/index.htm).
+
+1. Clonar el repositorio e instalar dependencias:
    ```bash
    pip install -r requirements.txt
    ```
 
-2. Create a `.env` file in the root (use `.env.example` as a template) with BCCh and PostgreSQL credentials:
+2. Crear un archivo `.env` en la raíz (usar `.env.example` como plantilla) con las credenciales del BCCh y de PostgreSQL:
    ```
-   BCCH_USER=your_email
-   BCCH_PASS=your_password
+   BCCH_USER=tu_correo
+   BCCH_PASS=tu_password
    PG_HOST=localhost
    PG_PORT=5432
    PG_DATABASE=bcch_inflacion
    PG_USER=postgres
-   PG_PASSWORD=your_password
+   PG_PASSWORD=tu_password
    ```
 
-3. Create the database and table in PostgreSQL (see `sql/schema.sql`).
+3. Crear la base de datos y la tabla en PostgreSQL (ver `sql/schema.sql`).
 
-4. Run the full pipeline:
+4. Ejecutar el pipeline completo:
    ```bash
    cd src
    python main.py
    ```
 
-5. Connect Power BI to the `bcch_inflacion` database (`inflacion_mensual` table) for the dashboard.
+5. Conectar Power BI a la base `bcch_inflacion` (tabla `inflacion_mensual`) para el dashboard.
 
 ---
 
-## Project Structure
+## Estructura del proyecto
 
 ```
 bcch-inflacion-pipeline/
 ├── src/
-│   ├── extract.py      # Stage 1: extraction from BCCh API
-│   ├── transform.py    # Stage 2: temporal alignment and indices
-│   ├── load.py         # Stage 3: idempotent load to PostgreSQL
-│   └── main.py         # Orchestrator with logging and retries
+│   ├── extract.py      # Etapa 1: extracción desde la API del BCCh
+│   ├── transform.py    # Etapa 2: alineación temporal e índices
+│   ├── load.py         # Etapa 3: carga idempotente a PostgreSQL
+│   └── main.py         # Orquestador con logging y reintentos
 ├── data/
-│   ├── raw/            # raw data from API
-│   └── processed/      # transformed data
-├── logs/               # logs for each execution
-├── notebooks/          # exploration and development (reference)
-├── .env.example        # credentials template
+│   ├── raw/            # datos crudos de la API
+│   └── processed/      # datos transformados
+├── logs/               # registros de cada ejecución
+├── notebooks/          # exploración y desarrollo (referencia)
+├── .env.example        # plantilla de credenciales
 ├── requirements.txt
 └── README.md
 ```
 
 ---
 
-## Tech Stack
+## Stack tecnológico
 
-| Layer | Tool |
+| Capa | Herramienta |
 |------|-------------|
-| Extraction | Python (`requests`) |
-| Transformation | Python (`pandas`) |
-| Storage | PostgreSQL (`SQLAlchemy`) |
-| Orchestration | Python (`logging`), Windows Task Scheduler |
-| Visualization | Power BI |
-| Configuration | `python-dotenv` (credentials management) |
+| Extracción | Python (`requests`) |
+| Transformación | Python (`pandas`) |
+| Almacenamiento | PostgreSQL (`SQLAlchemy`) |
+| Orquestación | Python (`logging`), Windows Task Scheduler |
+| Visualización | Power BI |
+| Configuración | `python-dotenv` (gestión de credenciales) |
 
 ---
 
-## Data Source
+## Fuente de datos
 
-Series obtained from the **Statistical Database of the Central Bank of Chile**. CPI is originally produced by the National Statistics Institute (INE) and republished by the BCCh.
+Series obtenidas de la **Base de Datos Estadísticos del Banco Central de Chile**. El IPC es producido originalmente por el Instituto Nacional de Estadísticas (INE) y republicado por el BCCh.
 
-- Spliced CPI (2023=100 base), monthly
-- Unidad de Fomento (UF), daily
+- IPC empalmado (base 2023=100), mensual
+- Unidad de Fomento (UF), diaria
