@@ -18,7 +18,7 @@ La UF (Unidad de fomento) es una unidad de cuenta Chilena que se reajusta día a
 
 ## Dashboard
 
-![Dashboard de inflación](docs/dashboard-inflacion-bcch.png)
+![Dashboard de inflación](assets/dashboard_demo_bcch_pipeline.gif)
 
 El peso perdió cerca del **38% de su poder de compra** en 11 años, mientras que un peso guardado en UF lo conservó casi intacto. La inflación tocó un peak de **14% anual en 2022**.
 
