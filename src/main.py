@@ -2,12 +2,16 @@
 MAIN - Orquestador del pipeline de inflacion BCCh.
 Ejecuta extract -> transform -> load en secuencia, con logging y reintentos.
 """
+<<<<<<< HEAD
 import sys
+=======
+>>>>>>> 0a767d3590f324cc772793d148cbe1f3da08d965
 import time
 import logging
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
+<<<<<<< HEAD
 SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
@@ -19,11 +23,23 @@ from extract import get_series
 from transform import procesar_series
 from load import crear_engine, cargar_a_postgres
 # Configuramos el logging.
+=======
+
+from extract import get_series
+from transform import procesar_series, RAIZ
+from load import crear_engine, cargar_a_postgres
+
+#Configuamos el logging.
+>>>>>>> 0a767d3590f324cc772793d148cbe1f3da08d965
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(levelname)s - %(message)s",
     handlers=[
+<<<<<<< HEAD
         logging.FileHandler(LOG_DIR / "pipeline.log", encoding="utf-8"),
+=======
+        logging.FileHandler("C:/Users/OAD/Documents/bcentral-inflacion/bcch-inflacion-pipeline/logs/pipeline.log"),
+>>>>>>> 0a767d3590f324cc772793d148cbe1f3da08d965
         logging.StreamHandler()
     ]
 )
@@ -73,6 +89,7 @@ def main():
         df_ipc = extraer_con_reintentos(SERIE_IPC, "IPC")
         df_uf = extraer_con_reintentos(SERIE_UF, "UF")
 
+<<<<<<< HEAD
         # 2. Transform
         df_final = procesar_series(df_ipc, df_uf)
         logger.info(f"Transformacion completada: {df_final.shape}")
@@ -82,6 +99,15 @@ def main():
         df_final.to_csv(processed_dir / "inflacion_procesada.csv", index=False)
         logger.info("CSV procesado guardado en disco.")
         
+=======
+        #2. Transform
+        df_final = procesar_series(df_ipc, df_uf)
+        logger.info(f"Transformacion completada: {df_final.shape}")
+
+        df_final.to_csv(RAIZ / "data" / "processed" / "inflacion_procesada.csv", index=False)
+        logger.info("CSV procesado guardado en disco.")
+
+>>>>>>> 0a767d3590f324cc772793d148cbe1f3da08d965
         #3. Load
         engine = crear_engine()
         n = cargar_a_postgres(df_final, engine)

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 .env
 __pycache__/
 *.py[cod]
@@ -8,3 +9,26 @@ env/
 data/raw/*.csv
 data/processed/*.csv
 logs/*.log
+=======
+# Secretos — NUNCA subir credenciales
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Datos (no se versionan; se regeneran desde la API)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Logs
+logs/*
+!logs/.gitkeep
+
+# Entornos virtuales
+.venv/
+env/
+>>>>>>> 0a767d3590f324cc772793d148cbe1f3da08d965
